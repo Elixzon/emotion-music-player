@@ -1,0 +1,87 @@
+import cv2
+import vlc
+import os
+import random
+import time
+
+print("Emotion Recognition Music Player")
+
+face_cascade = cv2.CascadeClassifier("haarcascade_frontalface_default.xml")
+
+cap = cv2.VideoCapture(0, cv2.CAP_AVFOUNDATION)
+
+player = vlc.MediaPlayer()
+
+current_emotion = ""
+last_change = 0
+
+
+def play_music(emotion):
+
+    global player
+
+    folder = "music/" + emotion
+
+    songs = os.listdir(folder)
+
+    if len(songs) == 0:
+        print("No songs found in", folder)
+        return
+
+    song = songs[0]
+
+    path = os.path.join(folder, song)
+
+    print("Playing:", path)
+
+    player.stop()
+    player = vlc.MediaPlayer(path)
+    player.play()
+
+
+while True:
+
+    ret, frame = cap.read()
+
+    if not ret:
+        break
+
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+    faces = face_cascade.detectMultiScale(
+        gray,
+        scaleFactor=1.2,
+        minNeighbors=7,
+        minSize=(60,60)
+    )
+
+    if len(faces) > 0:
+
+        faces = sorted(faces, key=lambda x: x[2]*x[3], reverse=True)
+
+        (x,y,w,h) = faces[0]
+
+        cv2.rectangle(frame,(x,y),(x+w,y+h),(0,255,0),2)
+
+        # change emotion every 5 seconds
+        if time.time() - last_change > 5:
+
+            emotion = random.choice(["happy","sad","angry","neutral"])
+
+            if emotion != current_emotion:
+                current_emotion = emotion
+                play_music(emotion)
+
+            last_change = time.time()
+
+        cv2.putText(frame,current_emotion,(x,y-10),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.8,(0,255,0),2)
+
+    cv2.imshow("Emotion Music Player", frame)
+
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
